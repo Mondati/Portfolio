@@ -54,14 +54,13 @@ function createParticles() {
         !window.ResizeObserver) return null;
     const content = document.querySelector('#sobre-mi');
     const hero = document.getElementById('hero');
-    const button = document.querySelector('.particles-toggle');
     const menu = document.getElementById('mobileNav');
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const data = matchMedia('(prefers-reduced-data: reduce)');
     const mobile = matchMedia('(max-width: 850px)');
     const config = PARTICLES_CONFIG;
     let renderer, gl, geometry, program, mesh, camera, canvas;
-    let paused = false, destroyed = false, loading = false, pageHidden = false;
+    let destroyed = false, loading = false, pageHidden = false;
     let frame = 0, lastTime = null, elapsed = 0, lastRender = null, width = 0, height = 0;
     let renderedFrames = 0;
     let heroBottom = 0;
@@ -72,7 +71,7 @@ function createParticles() {
     };
     const savesData = () => data.matches || Boolean(navigator.connection?.saveData);
     const allowed = () => !destroyed && !pageHidden && !document.hidden &&
-        !motion.matches && !savesData() && !paused && (!menu || menu.hidden);
+        !motion.matches && !savesData() && (!menu || menu.hidden);
 
     function stop() {
         cancelAnimationFrame(frame);
@@ -98,8 +97,6 @@ function createParticles() {
     function sync() {
         if (destroyed) return;
         host.hidden = motion.matches || savesData();
-        button.hidden = !renderer || host.hidden;
-        button.textContent = paused ? 'Activar fondo' : 'Pausar fondo';
         if (!allowed()) { stop(); return; }
         if (!renderer) { void initialize(); return; }
         if (width && height && !frame) frame = requestAnimationFrame(update);
@@ -134,7 +131,7 @@ function createParticles() {
         const attribute = geometry.attributes.color;
         for (let i = 0; i < config.particleCount; i++) attribute.data.set(palette[i % palette.length], i * 3);
         attribute.needsUpdate = true;
-        // A paused background is cleared, not rendered, until explicitly resumed.
+        // Clear stale colors while rendering is suspended by visibility/preferences.
         if (!allowed()) gl.clear(gl.COLOR_BUFFER_BIT);
     }
     async function initialize() {
@@ -201,7 +198,6 @@ function createParticles() {
         destroyed = true;
         stop(); sizing.disconnect(); changes.disconnect();
         cleanups.forEach(cleanup => cleanup());
-        button.hidden = true;
         canvas?.remove();
         if (gl && !contextLost && !gl.isContextLost()) {
             geometry?.remove();
@@ -216,14 +212,13 @@ function createParticles() {
     sizing.observe(host); sizing.observe(content); sizing.observe(hero);
     changes.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     if (menu) changes.observe(menu, { attributes: true, attributeFilter: ['hidden'] });
-    listen(button, 'click', () => { paused = !paused; sync(); });
     listen(motion, 'change', sync); listen(data, 'change', sync);
     listen(navigator.connection, 'change', sync); listen(mobile, 'change', resize);
     listen(document, 'visibilitychange', sync);
     listen(window, 'pagehide', event => { pageHidden = true; if (event.persisted) stop(); else destroy(); });
     listen(window, 'pageshow', () => { pageHidden = false; sync(); });
     sync();
-    return { destroy, getState: () => ({ running: Boolean(frame), paused, visible: !pageHidden && !document.hidden, destroyed,
+    return { destroy, getState: () => ({ running: Boolean(frame), visible: !pageHidden && !document.hidden, destroyed,
         renderedFrames, elapsed, count: geometry?.drawRange.count ?? 0 }) };
 }
 
